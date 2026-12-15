@@ -1,0 +1,58 @@
+{
+  "todohighlight.keywords": [
+    {
+      "text": "HEADER",
+      "color": "#FFFFFF",
+      "backgroundColor": "#6A5ACD",
+      "fontWeight": "bold"
+    },
+    {
+      "text": "sub",
+      "color": "#000000",
+      "backgroundColor": "#FFD700",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "a::",
+      "color": "#000000",
+      "backgroundColor": "#FFA500",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "b::",
+      "color": "#000000",
+      "backgroundColor": "#FFA500",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "c::",
+      "color": "#000000",
+      "backgroundColor": "#FFA500",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "d::",
+      "color": "#000000",
+      "backgroundColor": "#FFA500",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "e::",
+      "color": "#000000",
+      "backgroundColor": "#FFA500",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "f::",
+      "color": "#000000",
+      "backgroundColor": "#FFA500",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "g::",
+      "color": "#000000",
+      "backgroundColor": "#FFA500",
+      "fontWeight": "normal"
+    }
+  ]
+}

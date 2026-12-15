@@ -1,0 +1,119 @@
+Symbol	Meaning			                Example
+^	    Start of the string	            Start matching here
+$	    End of the string	            Nothing after this
+[]	    Match any ONE character inside	[abc] matches a, b, or c
+A-Z	    Any uppercase letter	        A, B, C...
+a-z	    Any lowercase letter	        a, b, c...
+0-9	    Any digit		                0, 1, 2...
++	    One or more occurrences	        a+ matches a, aa, aaa
+*	    Zero or more occurrences	    a* matches empty, a, aa
+?	    Zero or one occurrence	        a? matches empty or a
+(?:...)	Non-capturing group	            Groups without storing a capture
+(...)	Capturing group		            Groups storing a capture
+\.	    Literal dot .		            Matches an actual period
+\s+	    whitespace		                means 1 or more whitespace "cat cat" // One space, "cat   cat" // Three spaces, "cat\tcat" // Tab
+\w 	    etters, digits, underscore.
+\W 	    everything else, including spaces, hyphens, dots, punctuation
+
+{}	quantifier		/\w{2}/ exactly 2 times,  /\w{2,4}/ min 2, max 4 times, /\w{2,}/ min 2, no max (unlimited). {digit} replaces +
+/\w+/ = /\w{1,}/
+/\w*/ = /\w{0,}/
+/\w?/ = /\w{0,1}/
+
+Concept			Example		Purpose
+OR operator		cat|dog		Match either option
+Negated character class	[^0-9]		Match anything except digits
+Word boundaries		\bword\b	Match whole words
+No word boundaries	\cat\B		Match the specified text (cat) when the position around it is NOT a word character boundary [A-Za-z0-9_] or \w
+\b checks for a transition between word (\w) and non-word (\W). \b exists when a \w character is next to a \W character.
+hello!	-> \b exists between o (\w) and ! (\W).
+     ↑
+
+hello123 -> No \b between o and 1, because both are \w.
+     ↑
+
+\B matches a position that is not a word boundary.
+\w\w --> \B --> ab = non-word border
+\W\W --> \B --> !! = non-word border
+\w\W --> \b --> a! = word border 
+\W\w --> \b --> !a = word border
+const text = "A!!B__C  D";	console.log(text.match(/\B./g)); --> ["!", "_", "_", "C"]
+| pipe below shows border:
+- A|! → \b, not \B, because ! is not \w which means after A there is word border. word border means \W comes after \w
+- !|! → \B → matches the second !, because ! is not \w which means ! after ! is a non-word border
+- !|B → \b, not \B, B is \w, so B after ! is a word border
+- B|_ → \B → matches _, because B is \w and _ is \w, so there is no word border between, hence this is non-word border
+- _|_ → \B → matches the second _, because _ is \w and _ is \w, so there is no word border between, hence this is non-word border
+- _|C → \B → matches C, because _ is \w and C is \w, so there is no word border between, hence this is non-word border
+Neither \b or \B consumes a character. They only check a position.
+"hello!".match(/hello\b/);  // matches
+"hello123".match(/hello\b/); // no match
+"123abc".match(/\babc/);    // no match
+"_hello".match(/\bhello/);  // no match
+
+Lookahead		(?=...)		Check what comes next
+const regex = /cat(?=!)/;
+console.log("cat!".match(regex));  // ["cat"]
+console.log("cat?".match(regex));  // null
+console.log("category".match(regex)); // null
+
+Negative lookahead	(?!...)		Ensure something doesn't follow
+const regex = /cat(?!!)/;
+console.log("cat!".match(regex));  // null
+console.log("cat?".match(regex));  // ["cat"]
+console.log("category".match(regex)); // ["cat"]
+const regex = /\b\d+\b(?! USD)/;
+console.log("100 EUR".match(regex)); // ["100"]
+console.log("100 USD".match(regex)); // null
+"100$".match(/\d+(?!\$)/);  //10 (because $ is right after 0, so second 0 is ignored, regex retries 10 and they are not followed by $, so accepted)
+
+Lookbehind		(?<=...)	Check what comes before
+const regex = /(?<=\$)\d+/;
+console.log("$100".match(regex)); // ["100"]
+console.log("100".match(regex));  // null
+console.log("USD 100".match(regex)); // null
+
+Negative lookbehind	(?<!...)	Ensure something doesn't come before
+const regex = /(?<![$\d])\d+/;
+console.log("100".match(regex));     // ["100"]
+console.log("$100".match(regex));    // null
+console.log("USD 100".match(regex)); // ["100"]
+console.log("A100".match(regex));    // ["100"]
+const regex = /(?<!\$)\d+/;
+console.log("100".match(regex));    // ["100"]
+console.log("$100".match(regex));   // ["00"]  // Important! (because $ is right before 1, so 1 is ignored, regex retries 00 and they are not preceded by $, so accepted)
+console.log("USD 100".match(regex)) // ["100"]
+
+Greedy vs lazy		.* vs .*?	Control how much text is matched
+const text = "<b>one</b><b>two</b>";
+console.log(text.match(/<b>.*<\/b>/));  //["<b>one</b><b>two</b>"]  --> greedy (Greedy means match as much text as possible while still allowing the rest of the regex to succeed)
+console.log(text.match(/<b>.*?<\/b>/)); //["<b>one</b>"] 	    --> lazy (Lazy means match as little text as possible while still allowing the rest of the regex to succeed)
+"<p>one</p><p>two</p>".match(/<p>.*?<\/p>/g) //["one","two"]	    --> 
+
+Backreferences		(\w+)\s+\1	Refer back to a captured group
+"hello bro hello bro".match(/(\w+)\s+(\w+)\s+\1\s+\2/); //["hello bro hello bro", "hello", "bro"]
+console.log("hello bro hellobro".match(/(\w+)\s+(\w+)\1\2/)); //matches
+console.log("hello bro hello bro ".match(/(\w+)\s+(\w+)\s\1\s\2\s/)); //matches
+"one two two one".match(/(\w+)\s+(\w+)\s+\2\s+\1/); //matches
+"abc abcabc".match(/(\w+)\s+\1\1/) //matches
+"one two two one".match(/(\w+)\s+(\w+)\s+\1\s+\2/) //null
+"cat cat".match(/(\w+)\s+\1/);     // matches
+"dog dog".match(/(\w+)\s+\1/);     // matches
+"cat dog".match(/(\w+)\s+\1/);     // null
+
+Flags			g, i, m, s	Change matching behavior
+const text = "cat dog cat";
+console.log(text.match(/cat/)); // ["cat"]
+console.log(text.match(/cat/g)); // ["cat", "cat"]		    --> g=global (/cat/g → finds every occurrence of cat, /cat/ → finds 1st occurrence of cat)
+"abc123def".match(/[^0-9]+/g); // ["abc", "def"]
+"abc123def".match(/[^0-9]+/); // ["abc"]
+console.log("Cat CAT cat".match(/cat/gi)); //["Cat", "CAT", "cat"]  --> i=case insensitive
+const text = "hello\nworld";
+console.log(text.match(/^world/)); // null
+console.log(text.match(/^world/m));  // ["world"] 		    --> m=multiline (Changes ^ and $ so they recognize the beginning and end of each line)
+const text = "hello\nworld";
+console.log(text.match(/hello.world/)); // null
+console.log(text.match(/hello.world/s)); // ["hello\nworld"]	   --> s=dotAll (With s, . also matches newlines), \n=newLine
+const word = "mother\nlove\ndaily";
+word.match(/mother.*daily/s); // ["mother\nlove\ndaily"]
+word.match(/mother.*daily/); // null
