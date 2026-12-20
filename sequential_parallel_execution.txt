@@ -1,0 +1,444 @@
+HEADER: JavaScript: Sequential vs. Parallel Execution
+
+a:: 1. Sequential execution
+
+Sequential means executing operations one after another. The next operation waits until the previous one finishes.
+
+Example:
+async function runTests() {
+
+    console.log("Login started");
+
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    console.log("Login completed");
+
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    console.log("Payment completed");
+
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    console.log("Logout completed");
+}
+
+runTests();
+
+Login started
+WAIT 2 seconds
+Login completed
+WAIT 2 seconds
+Payment completed
+WAIT 2 seconds
+Logout completed
+
+Each operation starts after the previous one finishes.
+
+Execution:
+1. Login starts
+   Waits 2 seconds.
+2. Login completes
+   Payment starts and waits 2 seconds.
+3. Payment completes
+   Logout starts and waits 2 seconds.
+4. Logout completes
+Total: approximately 6 seconds
+
+
+b:: 2. Parallel execution
+Parallel means starting multiple asynchronous operations without waiting for each one to finish before starting the next.
+
+sub: 1 without Promise.all()
+
+async function loginTest() {
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    console.log("Login completed");
+}
+
+async function paymentTest() {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    console.log("Payment completed");
+}
+
+async function logoutTest() {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    console.log("Logout completed");
+}
+
+loginTest();
+paymentTest();
+logoutTest();
+
+console.log("All tests started");
+
+Here, all three Promises start their timers immediately. Total: approximately 2 seconds
+
+sub: 2 with Promise.all():
+
+async function loginTest() {
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    return "Login passed";
+}
+
+async function paymentTest() {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    return "Payment passed";
+}
+
+async function logoutTest() {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    return "Logout passed";
+}
+
+async function runTests() {
+
+    console.log("A");
+
+    const results = await Promise.all([
+        loginTest(),
+        paymentTest(),
+        logoutTest()
+    ]);
+
+    console.log("B", results);
+}
+
+runTests();
+console.log("C");
+
+A 
+C 
+(wait approximately 3 seconds)
+B: ['Login passed', 'Payment passed','Logout passed']
+
+
+All three functions start together. Promise.all() waits for all three.
+
+Total: approximately 3 seconds.
+
+Notice that the results array follows the input order, not completion order.
+
+sub: 3. Parallel Promise creation, sequential await
+
+async function runTests() {
+
+    console.log("A");
+
+    const login = new Promise(resolve => {
+        setTimeout(() => resolve("Login passed"), 3000);
+    });
+
+    const payment = new Promise(resolve => {
+        setTimeout(() => resolve("Payment passed"), 1000);
+    });
+
+    const logout = new Promise(resolve => {
+        setTimeout(() => resolve("Logout passed"), 2000);
+    });
+
+    console.log("B");
+    const loginResult = await login;
+    console.log("C:", loginResult);
+    const paymentResult = await payment;
+    console.log("D:", paymentResult);
+    const logoutResult = await logout;
+    console.log("E:", logoutResult);
+}
+
+runTests();
+console.log("F");
+
+A 
+F 
+B 
+C: Login passed
+D: Payment passed
+E: Logout passed
+
+All three timers start immediately when their Promises are created. But the results are processed in the order of the await statements.
+Total: approximately 3 seconds.
+
+sub: 4. Mixed sequential and parallel
+
+async function runTests() {
+
+    console.log("A");
+
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    console.log("B: Login setup completed");
+
+    const results = await Promise.all([
+
+        new Promise(resolve => {
+            setTimeout(() => resolve("Payment passed"), 3000);
+        }),
+
+        new Promise(resolve => {
+            setTimeout(() => resolve("Profile passed"), 1000);
+        })
+
+    ]);
+
+    console.log("C:", results);
+
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    console.log("D: Logout completed");
+}
+
+runTests();
+console.log("E");
+
+- First: sequential 2-second setup.
+- Second: two parallel operations (3 seconds and 1 second).
+- Third: sequential 2-second logout.
+Total: approximately 7 seconds.
+
+A 
+E 
+B: Login setup completed
+C: ['Payment passed','Profile passed']
+D: Logout completed
+
+
+c:: 3. The key difference
+Sequential	                                Parallel
+One operation at a time	                    Operations overlap
+Each await waits before starting the next	Start all Promises, then await together
+2 + 2 + 2 = 6 seconds	                    Approximately 2 seconds
+
+Important: Promise.all() does not itself start operations. The operations start when their Promises are created. Promise.all() coordinates waiting for them.
+
+
+async function runTests() {
+
+    console.log("A");
+
+    const test1 = new Promise(resolve => {
+        setTimeout(() => {
+            console.log("B");
+            resolve("Login passed");
+        }, 2000);
+    });
+
+    const test2 = new Promise(resolve => {
+        setTimeout(() => {
+            console.log("C");
+            resolve("Payment passed");
+        }, 1000);
+    });
+
+    console.log("D");
+
+    const result1 = await test1;
+    console.log("E:", result1);
+
+    const result2 = await test2;
+    console.log("F:", result2);
+
+    console.log("G");
+}
+
+runTests();
+console.log("H");
+
+A 
+H 
+D 
+C  //C before G because it runs 1 sec
+B 
+E: Login passed
+F: Payment passed
+G  //G is last, Because G is located after both await statements.
+TAKES 3 seconds to complete this Sequential execution.
+
+Remember: await pauses the current async function. JavaScript cannot jump over it and execute the following lines early.
+
+
+async function runTests() {
+
+    console.log("A");
+
+    const login = new Promise(resolve => {
+        setTimeout(() => {
+            console.log("B");
+            resolve("Login passed");
+        }, 3000);
+    });
+
+    const payment = new Promise(resolve => {
+        setTimeout(() => {
+            console.log("C");
+            resolve("Payment passed");
+        }, 1000);
+    });
+
+    console.log("D");
+
+    const paymentResult = await payment;
+    console.log("E:", paymentResult);
+
+    const logout = new Promise(resolve => {
+        setTimeout(() => {
+            console.log("F");
+            resolve("Logout passed");
+        }, 2000);
+    });
+
+    const loginResult = await login;
+    console.log("G:", loginResult);
+
+    const logoutResult = await logout;
+    console.log("H:", logoutResult);
+
+    console.log("I");
+}
+
+console.log("J");
+runTests();
+console.log("K");
+
+J 
+A 
+D 
+K 
+C (after 1 second)
+B (after 3 second)
+E: Payment passed
+F (2 seconds after E)
+G: Login passed
+H: Logout passed
+I 
+
+Login and Payment overlap, so the timeline is:
+- 0–1 sec: Login and Payment running.
+- 1–3 sec: Payment finished; Logout starts while Login continues.
+- 3–5 sec: Login and Logout finish.
+Total: approximately 5 seconds.
+
+
+sub: notes: await and the event loop
+
+1. What does await do?
+- Pauses execution of the current async function at that exact line.
+- The statements below that await inside the same function cannot execute until the awaited Promise settles.
+- It does not block the entire JavaScript program.
+
+2. What happens outside the async function?
+While the async function is suspended:
+- Synchronous code continues executing.
+- Microtasks can execute.
+- Macrotasks (tasks such as setTimeout) can execute.
+
+3. What happens when the Promise settles?
+- The async function resumes.
+- Its continuation is scheduled as a microtask.
+- It continues from the line after await.
+4. Execution priority
+1. Current synchronous execution.
+2. Microtasks (drain the queue).
+3. Next available task (e.g. timer callback).
+4. Microtasks again.
+
+
+Practice exercise 1
+
+console.log("A");
+
+async function loginTest() {
+    console.log("B");
+
+    await Promise.resolve();
+
+    console.log("C");
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    console.log("D");
+}
+
+loginTest();
+
+Promise.resolve().then(() => {
+    console.log("E");
+});
+
+setTimeout(() => {
+    console.log("F");
+}, 0);
+
+console.log("G");
+
+Answer:
+1. Complete output. A B G C E F D  
+2. Where does execution pause? 1st: await Promise.resolve(); 2nd: await new Promise(...)
+
+
+console.log("A");
+
+async function loginTest() {
+    console.log("B");
+
+    await Promise.resolve();  //1ST MICRO
+
+    console.log("C");
+
+    await new Promise(resolve => setTimeout(resolve, 2000)); //2ND MACRO
+
+    console.log("D");
+}
+
+async function paymentTest() {
+    console.log("E");
+
+    await Promise.resolve(); //2ND MICRO
+
+    console.log("F");
+
+    await new Promise(resolve => setTimeout(resolve, 1000)); //3RD MACRO
+
+    console.log("G");
+}
+
+loginTest();
+
+paymentTest();
+
+Promise.resolve().then(() => { //3RD MICRO
+    console.log("H");
+});
+
+setTimeout(() => {  //1ST MACTO
+    console.log("I");
+}, 0);
+
+console.log("J");
+
+/*
+1	A	Synchronous
+2	B	loginTest() starts
+3	E	paymentTest() starts
+4	J	Outside both async functions
+5	C	Login's first await resumes
+6	F	Payment's first await resumes
+7	H	Promise .then() microtask
+8	I	Zero-delay timer
+9	G	Payment timer finishes after 1 second
+10	D	Login timer finishes after 2 seconds
+
+with tine change from 0 to 5000 macrotask order would change. now order of log for last 3 would be G D I. all three are macrotasks.
+they execute descending way depending on their times
+
+Remember: timers are macrotasks, and Promise/await continuations are microtasks. Microtasks are processed before the next timer task.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

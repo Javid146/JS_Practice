@@ -1,0 +1,454 @@
+HEADER: async/await:
+
+a:: 1. What is async?
+When you put async before a function, that function always returns a Promise.
+
+async function loginTest() {
+    return "Login passed";
+}
+
+const result = loginTest();
+
+console.log(result);
+
+The function returns a fulfilled Promise with the value "Login passed".
+Even though we return a regular string, JavaScript automatically wraps it in a Promise.
+
+JavaScript automatically resolves the Promise with the value you return from an async function.
+
+JavaScript effectively treats the return statement from above loginTest() as if you had written:
+
+function loginTest() {
+    return Promise.resolve("Login passed");
+}
+
+Remember these two rules:
+- return "Login passed" inside an async function → fulfilled Promise.
+- throw new Error("Login failed") inside an async function → rejected Promise.
+You don't manually call resolve() or reject() inside an async function. JavaScript handles that automatically.
+
+Imagine you have this function:
+
+async function loginTest() {
+    return "Login passed";
+}
+
+JavaScript makes the returned value available through a Promise, so you can use either .then() or await:
+
+loginTest().then(result => {
+    console.log(result);
+});
+
+or
+
+async function runTest() {
+    const result = await loginTest();
+    console.log(result);
+}
+
+Both print: Login passed
+
+b:: 2. What is await?
+await tells JavaScript to wait for a Promise to settle before continuing execution inside that async function.
+
+async function runTest() {
+
+    console.log("Test started");
+
+    const result = await Promise.resolve("Login passed");
+
+    console.log(result);
+
+    console.log("Test finished");
+}
+
+runTest();
+
+console.log("Outside async function");
+
+Execution:
+Step	What happens
+1	runTest() is called.
+2	"""Test started"" prints immediately."
+3	JavaScript encounters await.
+4	runTest() pauses. Its remaining code is scheduled to resume as a microtask.
+5	JavaScript returns to the global execution context.
+6	"""Outside async function"" prints."
+7	Synchronous execution finishes.
+8	"The microtask runs. ""Login passed"" prints."
+9	"""Test finished"" prints."
+
+Test started
+Outside async function
+Login passed
+Test finished
+
+Notice something important:
+- runTest() starts executing immediately.
+- It prints "Test started".
+- await pauses execution inside runTest() until the Promise fulfills.
+- JavaScript continues executing other code.
+- Once the Promise fulfills, the async function resumes.
+Important: await does not block the entire JavaScript program. It pauses only the execution of the current async function.
+await behaves similarly to .then() because the continuation after await is scheduled as a microtask.
+
+You don't need await every time you use a Promise. You use it when you want to wait for its outcome before continuing inside that function.
+
+c:: 1. What happens when an awaited Promise rejects?
+
+async function loginTest() {
+
+    console.log("Test started");
+
+    const result = await Promise.reject("Login failed");
+
+    console.log(result);
+
+    console.log("Test finished");
+}
+
+loginTest();
+
+console.log("Outside async function");
+
+Test started
+Outside async function
+
+1. "Test started" prints.
+2. Promise.reject("Login failed") creates a rejected Promise.
+3. await encounters the rejection.
+4. Execution of loginTest() stops at that point.
+5. "Outside async function" prints.
+6. The async function resumes by throwing the rejection reason at the await expression.
+Because there is no error handler, "Login failed" is not printed by console.log, and the async function returns a rejected Promise.
+
+Notice that neither "Login passed" nor "Test finished" is printed.
+
+d:: 2. Handling rejection with try...catch
+
+async function loginTest() {
+
+    console.log("Test started");
+
+    try {
+        const result = await Promise.reject("Login failed");
+
+        console.log(result);
+
+    } catch (error) {
+        console.log("Error:", error);
+    }
+
+    console.log("Test finished");
+}
+
+loginTest();
+
+console.log("Outside async function");
+
+Test started
+Outside async function
+Error: Login failed
+Test finished
+
+
+async function paymentTest() {
+
+    console.log("A");
+
+    try {
+        const result = await Promise.reject("Payment failed");
+
+        console.log("B:", result);
+
+    } catch (error) {
+        console.log("C:", error);
+    }
+
+    console.log("D");
+}
+
+console.log("E");
+
+paymentTest();
+
+console.log("F");
+
+E
+A
+F
+C: Payment failed
+D
+
+1. E — synchronous global code.
+2. A — paymentTest() starts executing.
+3. await encounters the rejected Promise, so the async function pauses.
+4. F — global execution continues.
+5. C: Payment failed — the async function resumes and executes the catch block.
+6. D — execution continues after the catch block.
+Important: B never executes because the Promise rejected, so execution jumps directly to catch.
+
+e:: finally()
+
+1. promise fulfilled
+
+async function loginTest() {
+
+    try {
+        const result = await Promise.resolve("Login passed");
+        console.log(result);
+
+    } catch (error) {
+        console.log("Error:", error);
+
+    } finally {
+        console.log("Login test completed");
+    }
+}
+
+loginTest();
+
+Login passed
+Login test completed
+
+
+2. promise rejected
+
+    async function loginTest() {
+
+        try {
+            const result = await Promise.reject("Login failed");
+            console.log(result);
+
+        } catch (error) {
+            console.log("Error:", error);
+
+        } finally {
+            console.log("Login test completed");
+        }
+    }
+
+    loginTest();
+
+Error: Login failed
+Login test completed
+
+
+f:: throw:
+throw allows you to generate an error manually.
+
+async function apiTest() {
+
+    try {
+        const statusCode = 500;
+
+        if (statusCode !== 200) {
+            throw new Error("API test failed");
+        }
+
+        console.log("API test passed");
+
+    } catch (error) {
+        console.log("Error:", error.message);
+
+    } finally {
+        console.log("API test completed");
+    }
+}
+
+apiTest();
+
+Error: API test failed
+API test completed
+
+The throw statement immediately stops execution inside the try block and transfers control to catch.
+error.message gives you the error message.
+
+async function paymentTest() {
+
+    console.log("A");
+
+    try {
+        console.log("B");
+
+        throw new Error("Payment declined");
+
+        console.log("C");
+
+    } catch (error) {
+        console.log("D:", error.message);
+
+    } finally {
+        console.log("E");
+    }
+
+    console.log("F");
+}
+
+console.log("G");
+
+paymentTest();
+
+console.log("H");
+
+G
+A
+B
+D: Payment declined
+E
+F
+H
+
+
+async function loginTest() {
+
+    console.log("A");
+
+    try {
+        const result = await Promise.resolve("Login passed");
+
+        console.log("B:", result);
+
+        throw new Error("Profile verification failed");
+
+    } catch (error) {
+        console.log("C:", error.message);
+
+        return "Test handled";
+
+    } finally {
+        console.log("D");
+    }
+}
+
+console.log("E");
+
+const result = loginTest();
+
+console.log("F");
+
+result.then((value) => {
+    console.log("G:", value);
+});
+
+E
+A
+F
+B: Login passed
+C: Profile verification failed
+D
+G: Test handled
+
+Why?
+Synchronous execution:
+1. E prints.
+2. loginTest() starts → A prints.
+3. await Promise.resolve() suspends loginTest().
+4. F prints.
+
+Microtask execution:
+5. loginTest() resumes → B: Login passed.
+6. throw generates an error.
+7. catch executes → C: Profile verification failed.
+8. return "Test handled" starts returning from the function.
+9. Before the function actually finishes, finally executes → D.
+10. The async function's Promise fulfills with "Test handled".
+11. The .then() callback executes → G: Test handled.
+
+Important concept: finally and return
+Even when you use return inside catch, JavaScript executes finally before completing the return.
+
+
+sub: then() with catch() and finally() vs. try with catch() and finally()
+
+They serve similar purposes, but they are not identical.
+
+With Promise chaining:
+
+loginTest()
+    .then(result => {
+        console.log(result);
+    })
+    .catch(error => {
+        console.log("Error:", error);
+    })
+    .finally(() => {
+        console.log("Test completed");
+    });
+
+
+With async/await:
+async function loginTest() {
+    try {
+        const result = await Promise.reject("Login failed");
+        console.log(result);
+
+    } catch (error) {
+        console.log("Error:", error);
+
+    } finally {
+        console.log("Test completed");
+    }
+}
+
+- .then() handles fulfillment.
+- .catch() handles rejection.
+- .finally() runs after settlement.
+
+- try contains code that might throw an error.
+- catch handles the error.
+- finally runs whether an error occurs or not.
+Important: You don't need try to use .catch() or .finally() with Promises. But to catch a rejection from await using catch, you need try...catch.
+
+2. Synchronous vs. asynchronous execution
+
+try...catch itself is not asynchronous or synchronous. It executes synchronously.
+
+However, when you use await, the async function pauses until the Promise settles, then resumes asynchronously.
+
+Compare:
+
+Promise .then():
+
+console.log("A");
+
+Promise.resolve("B").then(result => {
+    console.log(result);
+});
+
+console.log("C");
+
+Output:
+A
+C
+B
+
+
+Async/await:
+
+async function test() {
+    console.log("A");
+
+    const result = await Promise.resolve("B");
+
+    console.log(result);
+}
+
+test();
+console.log("C");
+
+Output:
+A
+C
+B
+
+
+Notice that both produce the same order!
+
+The key takeaway
+Feature	                            Promise chaining	Async/await
+Handle fulfillment	                .then()	            Code after await
+Handle rejection	                .catch()	        try...catch
+Cleanup	                            .finally()	        finally
+Execution after Promise settles	    Asynchronous	    Asynchronous
+Syntax	                            Chaining	        More like synchronous code

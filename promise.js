@@ -162,7 +162,7 @@ Promise.resolve().then(() => { //Register .then() callback as a microtask
 
 console.log("C"); // A C B
 
-b:: Task queue:
+b:: Macrotask queue:
 When you use setTimeout(), its callback is scheduled as a task (macrotask).
 
 console.log("A");
@@ -302,8 +302,43 @@ Complete execution order — step by step
 22. Third timer callback executes.
 23. D prints.
 
+c:: macroTask with different timer:
 
-HEADER: Promise methods
+console.log("A");
+
+setTimeout(() => {
+    console.log("B");
+}, 3);
+
+Promise.resolve().then(() => {
+    console.log("C");
+});
+
+setTimeout(() => {
+    console.log("D");
+}, 0);
+
+Promise.resolve().then(() => {
+    console.log("E");
+});
+
+console.log("F");
+
+A
+F
+C
+E
+D
+B
+
+This is the expected order based on the timer delays.
+- A, F — synchronous code.
+- C, E — microtasks, FIFO.
+- D, B — timer tasks, with the 0 ms timer expected before the 3 ms timer.
+One important distinction: setTimeout(3) means the callback becomes eligible after at least 3 ms, not exactly 3 ms. 
+So timer execution order isn't universally guaranteed just by comparing delays, although this is the expected result here.
+
+HEADER: Promise methods: then(), catch(), finally()
 
 sub: catch()
 .catch() registers a callback that executes when a Promise is rejected.
@@ -371,6 +406,7 @@ testPromise.catch((error) => {
 });
 
 console.log("Test ended");
+
 Test started
 Executing test
 Test execution finished
@@ -523,6 +559,676 @@ third
 25
 undefined
 undefined because .then() where 'third' is does not return the value.
+
+
+
+sub: Returning a Promise inside .then()
+
+So far, you've learned that returning a regular value from .then() passes that value to the next .then().
+
+Promise.resolve(10)
+    .then((number) => {
+        return number * 2;
+    })
+    .then((number) => {
+        console.log(number);
+    });
+
+a:: then() returning macrotask (setTimeout)
+But what happens if the first .then() returns another Promise instead of a regular value?
+Example 1: Returning another Promise
+
+Promise.resolve(10)
+
+    .then((number) => {
+        console.log("First:", number);
+
+        return new Promise((resolve) => {
+            setTimeout(() => {
+                resolve(number * 2);
+            }, 2000);
+        });
+    })
+
+    .then((number) => {
+        console.log("Second:", number);
+    });
+
+First: 10
+// Approximately 2 seconds later:
+Second: 20
+
+Important rule:
+When you return a Promise inside .then(), JavaScript waits for that Promise to settle before passing its fulfillment value to the next .then().
+This is called Promise adoption.
+
+console.log("A");
+
+Promise.resolve(10)
+    .then((number) => {
+        console.log("B");
+
+        return new Promise((resolve) => {
+            setTimeout(() => {
+                console.log("C");
+                resolve(number * 2);
+            }, 1000);
+        });
+    })
+    .then((number) => {
+        console.log("D:", number);
+    });
+
+console.log("E");
+
+Output:
+A
+E
+B
+// Approximately 1 second later:
+C
+D: 20
+
+Execution order
+1. A prints synchronously.
+2. The first .then() callback is registered as a microtask.
+3. E prints synchronously.
+4. Synchronous execution finishes.
+5. The first .then() executes and prints B.
+6. It returns a new pending Promise.
+7. setTimeout() schedules a macrotask.
+8. Approximately one second later, the timer callback executes.
+9. C prints.
+10. resolve(20) fulfills the returned Promise.
+11. The next .then() callback becomes eligible as a microtask.
+12. D: 20 prints.
+
+The important distinction
+- setTimeout() callback → macrotask.
+- .then() callback → microtask.
+- The second .then() cannot execute until the Promise returned by the first .then() settles.
+One clarification: JavaScript doesn't block or pause while waiting. Other synchronous code, microtasks, and tasks can execute while that Promise is pending.
+So yes, even though the returned Promise depends on a macrotask (setTimeout), the next .then() executes after it fulfills, as a microtask.
+
+b:: then() returning microtask (another then()):
+2. What if the returned Promise depends on another microtask?
+
+console.log("A");
+
+Promise.resolve(10)
+    .then((number) => {
+        console.log("B");
+
+        return Promise.resolve().then(() => {
+            console.log("C");
+            return number * 2;
+        });
+    })
+    .then((number) => {
+        console.log("D:", number);
+    });
+
+console.log("E");
+
+A
+E
+B
+C
+D: 20
+
+Execution explanation
+1. A prints.
+2. First .then() is registered as a microtask.
+3. E prints.
+4. First .then() executes and prints B.
+5. It returns another Promise, which is initially pending.
+6. The inner .then() callback is scheduled as a microtask.
+7. Inner callback executes and prints C.
+8. It returns 20, fulfilling its Promise.
+9. The outer returned Promise adopts that fulfillment.
+10. The next .then() receives 20 and prints D: 20.
+
+In both cases, the next .then() waits for the returned Promise to settle.
+
+The key concept: Promise chaining doesn't care whether the returned Promise depends on a timer, another Promise, or an API request. 
+The next .then() receives its fulfillment value only after that Promise settles.
+
+c:: macrotask and independent promise chains:
+
+console.log("1");
+
+//first chain
+Promise.resolve(5)
+    .then((number) => {                             //1st registered then
+        console.log("2");
+
+        return Promise.resolve().then(() => {       //3rd registered then
+            console.log("3");
+            return number + 5;
+        });
+    })
+    .then((number) => {                             //4th registered then
+        console.log("4:", number);
+    });
+
+//second independent chain -> not waiting for the return of first chain
+Promise.resolve().then(() => {                      //2nd registered then
+    console.log("5");
+});
+
+console.log("6");
+
+1
+6
+2
+5
+3
+4: 10
+
+Important lesson
+Microtasks execute in FIFO order (first in, first out).
+When the first .then() schedules another microtask, that new microtask goes behind the microtasks already waiting in the queue.
+That's why 5 prints before 3.
+
+sub: Topic 2: Promise error propagation
+
+You already know that .catch() handles rejected Promises. But there's another important concept:
+An error inside a .then() callback automatically rejects the Promise returned by that .then().
+
+a:: 1. Throwing an error inside .then()
+
+Promise.resolve("Login successful")
+
+    .then((result) => {
+        console.log(result);
+
+        throw new Error("Login verification failed");
+    })
+
+    .then((result) => {
+        console.log("Second:", result);
+    })
+
+    .catch((error) => {
+        console.log("Error:", error.message);
+    });
+
+    Output:
+Login successful
+Error: Login verification failed
+
+Notice that Second: never prints.
+
+Why?
+1. The first .then() receives "Login successful".
+2. It prints the value.
+3. throw new Error() throws an error.
+4. The Promise returned by the first .then() becomes rejected.
+5. The second .then() is skipped because it handles fulfillment, not rejection.
+6. .catch() receives the error and handles it.
+
+b:: 2. Error propagation through multiple .then() calls
+An error can skip several .then() callbacks until JavaScript finds a .catch().
+
+Promise.resolve(100)
+
+    .then((number) => {
+        console.log("First:", number);
+        return number + 50;
+    })
+
+    .then((number) => {
+        console.log("Second:", number);
+        throw new Error("API test failed");
+    })
+
+    .then((number) => {
+        console.log("Third:", number);
+        return number * 2;
+    })
+
+    .catch((error) => {
+        console.log("Caught:", error.message);
+    })
+
+    .then(() => {
+        console.log("Final step");
+    });
+
+First: 100
+Second: 150
+Caught: API test failed
+Final step
+
+Why does Final step execute?
+Because .catch() handles the rejection. When its callback completes normally without returning a rejected Promise or throwing another error, 
+the Promise returned by .catch() becomes fulfilled with undefined. Therefore, the next .then() executes.
+
+catch() can return value too:
+
+Promise.reject(new Error("API failed"))
+
+    .catch((error) => {
+        console.log("Caught:", error.message);
+        return 100;
+    })
+
+    .then((result) => {
+        console.log("Result:", result);
+    });
+
+Caught: API failed
+Result: 100
+
+
+Example 2: Returning another Promise
+
+Promise.reject("API failed")
+
+    .catch((error) => {
+        console.log(error);
+
+        return Promise.resolve("Fallback successful");
+    })
+
+    .then((result) => {
+        console.log(result);
+    });
+
+API failed
+Fallback successful
+
+c:: error thrown in catch()
+
+Promise.reject(new Error("First error"))
+
+    .catch((error) => {
+        console.log("First catch:", error.message);
+
+        throw new Error("Second error");
+    })
+
+    .then(() => {
+        console.log("This will be skipped");
+    })
+
+    .catch((error) => {
+        console.log("Second catch:", error.message);
+    })
+
+    .then(() => {
+        console.log("Chain continues");
+    });
+
+First catch: First error
+Second catch: Second error
+Chain continues
+
+Remember:
+- .catch() returns a value → chain becomes fulfilled.
+- .catch() throws an error → chain becomes rejected.
+- .catch() returns a rejected Promise → chain becomes rejected.
+You can have multiple .catch() handlers in one Promise chain, each handling a rejection that reaches it.
+
+HEADER: Promise methods: .all(), .allSettled(), .race(), .any()
+
+a:: 1. Promise.all()
+Promise.all() accepts an array (or another iterable) of Promises and returns a new Promise. It waits until all Promises fulfill.
+If all fulfill, you receive an array of their results in the same order as the input Promises, not necessarily the order in which they finish.
+
+const loginTest = Promise.resolve("Login passed");
+
+const paymentTest = Promise.resolve("Payment passed");
+
+const logoutTest = Promise.resolve("Logout passed");
+
+Promise.all([loginTest, paymentTest, logoutTest])
+    .then((results) => {
+        console.log(results);
+    });
+
+[
+  "Login passed",
+  "Payment passed",
+  "Logout passed"
+]
+
+sub: What if one Promise is rejected?
+
+a:: combined promise:
+
+const loginTest = Promise.resolve("Login passed");
+
+const paymentTest = Promise.reject("Payment failed");
+
+const logoutTest = Promise.resolve("Logout passed");
+
+Promise.all([loginTest, paymentTest, logoutTest])
+    .then((results) => {
+        console.log(results);
+    })
+    .catch((error) => {
+        console.log("Error:", error);
+    });
+
+Error: Payment failed
+
+Promise.all() rejects as soon as one of its input Promises rejects. It doesn't wait for the other Promises to finish before rejecting.
+Important: This doesn't cancel the other Promises. They may continue executing. The result order follows the input array, not completion order.
+
+b:: individual promises:
+
+const test1 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Login test finished");
+        resolve("Login passed");
+    }, 3000);
+});
+
+const test2 = new Promise((resolve, reject) => {
+    setTimeout(() => {
+        console.log("Payment test failed");
+        reject("Payment failed");
+    }, 1000);
+});
+
+const test3 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Logout test finished");
+        resolve("Logout passed");
+    }, 2000);
+});
+
+Promise.all([test1, test2, test3])
+    .then((results) => {
+        console.log("All passed:", results);
+    })
+    .catch((error) => {
+        console.log("Promise.all error:", error);
+    });
+
+order goes times way because of timing. Pay attention that each promise is independent of others. Hence, after 1 fails others still executre
+Payment test failed
+Promise.all error: Payment failed
+Logout test finished
+Login test finished
+
+Important: A Promise can settle only once. This rule applies to all Promises.
+Once a Promise is settled:
+- Fulfilled → cannot become rejected or pending.
+- Rejected → cannot become fulfilled or pending.
+
+const test1 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Test 1 finished");
+        resolve("Login passed");
+    }, 2000);
+});
+
+const test2 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Test 2 finished");
+        resolve("Payment passed");
+    }, 1000);
+});
+
+const test3 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Test 3 finished");
+        resolve("Logout passed");
+    }, 1500);
+});
+
+Promise.all([test1, test2, test3])
+    .then((results) => {
+        console.log("All tests completed");
+        console.log(results);
+    });
+
+// Test 2 finished
+// Test 3 finished
+// Test 1 finished
+// All tests completed
+// [
+//   "Login passed",
+//   "Payment passed",
+//   "Logout passed"
+// ]
+
+b:: 2. Promise.allSettled()
+Promise.allSettled() waits until all input Promises have settled, regardless of whether they fulfilled or rejected.
+Unlike Promise.all(), one rejection does not cause the combined Promise to reject.
+
+const loginTest = Promise.resolve("Login passed");
+
+const paymentTest = Promise.reject("Payment failed");
+
+const logoutTest = Promise.resolve("Logout passed");
+
+Promise.allSettled([loginTest, paymentTest, logoutTest])
+    .then((results) => {
+        console.log(results);
+    });
+
+[
+    { status: "fulfilled", value: "Login passed" },
+    { status: "rejected", reason: "Payment failed" },
+    { status: "fulfilled", value: "Logout passed" }
+]
+
+Main difference:                    Promise.all()               vs        Promise.allSettled()
+Waits for all to finish?	        No, rejects early if one rejects	  Yes
+One Promise rejects	                Combined Promise rejects	          Combined Promise still fulfills
+Returns results of all Promises?	Only if all fulfill	                  Yes
+Result format	                    Array of values	                      Array of status objects
+
+
+const test1 = Promise.resolve("Login passed");
+
+const test2 = Promise.reject("Payment failed");
+
+Promise.allSettled([test1, test2])
+    .then((results) => {
+        console.log(results);
+    });
+
+[
+    {
+        status: "fulfilled",
+        value: "Login passed"
+    },
+    {
+        status: "rejected",
+        reason: "Payment failed"
+    }
+]
+
+Key distinction: Promise.allSettled() returns an array of objects, not an array of the original Promise values.
+Important: .value and .reason are not Promise methods. They are properties of the result objects returned by Promise.allSettled().
+
+
+const test5 = Promise.resolve("Login passed");
+
+const test6 = Promise.reject("Payment failed");
+
+const test7 = Promise.resolve("Logout passed");
+
+Promise.allSettled([test5, test6, test7])
+    .then((results) => {
+        results.forEach((result, index) => {
+            console.log(`Test ${index + 1}:`, result.status);
+            console.log(result.status === "fulfilled" ? result.value : result.reason); //if fulfilled/resolved show resolved value, if rejected show rejection reason
+        });
+    });
+
+console.log("Tests started");
+
+// Tests started
+// Test 1: fulfilled
+// Login passed
+// Test 2: rejected
+// Payment failed
+// Test 3: fulfilled
+// Logout passed
+
+c:: 3. Promise.race()
+Promise.race() takes multiple Promises and settles as soon as the first Promise settles, whether fulfilled or rejected.
+Unlike Promise.all(), it doesn't wait for every Promise to finish.
+
+Example 1: First Promise fulfills:
+
+const test1 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Test 1 finished");
+        resolve("Login passed");
+    }, 2000);
+});
+
+const test2 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Test 2 finished");
+        resolve("Payment passed");
+    }, 1000);
+});
+
+const test3 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Test 3 finished");
+        resolve("Logout passed");
+    }, 3000);
+});
+
+Promise.race([test1, test2, test3])
+    .then((result) => {
+        console.log("Race result:", result);
+    });
+
+Test 2 finished
+Race result: Payment passed
+Test 1 finished
+Test 3 finished
+
+
+Why?
+1. Test 2 finishes first (approximately 1 second).
+2. Its Promise fulfills with "Payment passed".
+3. Promise.race() fulfills with that value.
+4. The .then() callback executes.
+5. Test 1 and Test 3 continue running.
+
+
+Example 2: First Promise rejects
+
+const test1 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Login finished");
+        resolve("Login passed");
+    }, 2000);
+});
+
+const test2 = new Promise((resolve, reject) => {
+    setTimeout(() => {
+        console.log("Payment failed");
+        reject("Payment failed");
+    }, 1000);
+});
+
+Promise.race([test1, test2])
+    .then((result) => {
+        console.log("Race result:", result);
+    })
+    .catch((error) => {
+        console.log("Race error:", error);
+    });
+
+Payment failed
+Race error: Payment failed
+Login finished
+
+d:: .any()
+What does Promise.any() do?
+Promise.any() fulfills as soon as the first Promise fulfills.
+
+Unlike Promise.race(), it ignores rejected Promises while waiting for a successful one.
+- First Promise fulfills → Promise.any() fulfills.
+- First Promise rejects → it keeps waiting.
+- All Promises reject → Promise.any() rejects with an AggregateError.
+
+2. Example: One Promise rejects, another fulfills
+
+const test1 = new Promise((resolve, reject) => {
+    setTimeout(() => {
+        console.log("Login failed");
+        reject("Login failed");
+    }, 1000);
+});
+
+const test2 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Payment passed");
+        resolve("Payment passed");
+    }, 2000);
+});
+
+const test3 = new Promise((resolve) => {
+    setTimeout(() => {
+        console.log("Logout passed");
+        resolve("Logout passed");
+    }, 3000);
+});
+
+Promise.any([test1, test2, test3])
+    .then((result) => {
+        console.log("Result:", result);
+    })
+    .catch((error) => {
+        console.log("Error:", error);
+    });
+
+console.log("Tests started");
+
+Tests started
+Login failed
+Payment passed
+Result: Payment passed
+Logout passed
+
+Notice:
+1. Login rejects after 1 second. Promise.any() ignores this rejection and keeps waiting.
+2. Payment fulfills after 2 seconds. Promise.any() fulfills with "Payment passed".
+3. Logout finishes after 3 seconds, but it cannot change the already fulfilled result.
+
+Think of Promise.any() as a coordinator:
+- It doesn't forward every individual rejection to your .catch().
+- It waits for the first successful Promise.
+- Only if all input Promises reject does it reject itself, with an AggregateError.
+
+3. What if ALL Promises reject?
+Then Promise.any() rejects with an AggregateError. You can access the individual rejection reasons through: error.errors
+
+Promise.any([
+    Promise.reject("Login failed"),
+    Promise.reject("Payment failed"),
+    Promise.reject("Logout failed")
+])
+.catch((error) => {
+    console.log(error.errors);
+});
+
+[
+    "Login failed",
+    "Payment failed",
+    "Logout failed"
+]
+
+
+
+
+
+
+
+
+
 
 
 
