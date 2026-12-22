@@ -432,20 +432,3 @@ async function main() {
     console.log(result); // Hello
 }
 main();
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-*/

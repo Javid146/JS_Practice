@@ -1,3 +1,20 @@
+// rewrite this imperative code using filter and convert to declarative
+const scores = [45, 60, 75, 90];
+
+const passed = [];
+
+for (let i = 0; i < scores.length; i++) {
+    if (scores[i] >= 70) {
+        passed.push(scores[i]);
+    }
+}
+
+console.log(passed);
+
+//done. now code is declarative
+const passed2 = scores.filter(score => score >= 70)
+
+
 function calculateResult(score, callback) {
     let result = score >= 70 ? "PASSED" : "FAILED";
 

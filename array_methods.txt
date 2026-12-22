@@ -1,5 +1,12 @@
-/*
 HEADER: array methods:
+
+1. forEach()
+2. map()
+3. filter()
+4. find()
+5. reduce()
+6. some()
+7. every()
 
 sub: forEach():
 
@@ -368,14 +375,62 @@ console.log(result); undefined
 Why? The callback doesn't return anything, so its implicit return value is undefined. That becomes the accumulator after the first iteration.
 
 
+sub: some()
+some() checks whether at least ONE element in an array satisfies a condition, returns a boolean (true or false).
+
+const testResults = [true, false, false, false];
+
+const result = testResults.some(status => status === true);
+
+console.log(result); //true
+
+Why? Because at least one element is true.
+
+const scores = [45, 55, 68, 85];
+
+const passed = scores.some(score => score >= 70);
+
+console.log(passed); //true
 
 
+sub: every()
+every() checks whether ALL elements in an array satisfy a condition.
+
+Example:
+const testResults = [true, true, true, false];
+
+const result = testResults.every(status => status === true);
+
+console.log(result); //false
+
+Why? Because one element is false.
 
 
+const scores = [75, 80, 90, 85];
+
+const passed = scores.every(score => score >= 70);
+
+console.log(passed); //true
 
 
+const scores = [45, 60, 75, 90];
 
+const result1 = scores.some(score => {
+    console.log("some:", score);
+    return score >= 75;
+});
 
+const result2 = scores.every(score => {
+    console.log("every:", score);
+    return score >= 60;
+});
 
+console.log("Result 1:", result1);
+console.log("Result 2:", result2);
 
-*/
+some: 45
+some: 60
+some: 75
+Result 1: true
+every: 45     //every() stops as soon as condition is false
+Result 2: false

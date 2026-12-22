@@ -1,4 +1,382 @@
-/*
+HEADER: Pure/impure Functions in JavaScript
+
+sub: pure function:
+A pure function is a function that follows two main rules:
+1. Given the same input, it always returns the same output.
+2. It does not cause side effects (it doesn't modify anything outside itself).
+Let's look at both rules.
+1. Same input → same output
+function calculateTotal(price, tax) {
+    return price + tax;
+}
+
+console.log(calculateTotal(100, 10));
+console.log(calculateTotal(100, 10));
+console.log(calculateTotal(200, 20));
+
+
+Output:
+110
+110
+220
+
+
+This is a pure function because:
+- It depends only on its arguments.
+- The same arguments always produce the same result.
+- It doesn't modify anything outside the function.
+
+sub: 2. Impure function
+Now look at this example:
+let tax = 10;
+
+function calculateTotal(price) {
+    return price + tax;
+}
+
+console.log(calculateTotal(100));
+
+tax = 20;
+
+console.log(calculateTotal(100));
+
+Output:
+110
+120
+
+
+This function is impure.
+
+Why?
+
+Because its output depends on the external variable tax, not just on its arguments.
+
+The same input (100) produces different results because something outside the function changed.
+
+a:: 3. Another impure function: modifying external data
+let testResults = [];
+
+function addTestResult(result) {
+    testResults.push(result);
+    return testResults.length;
+}
+
+console.log(addTestResult("PASSED"));
+console.log(addTestResult("FAILED"));
+console.log(testResults);
+
+Output:
+1
+2
+["PASSED", "FAILED"]
+
+This function is impure because it modifies the external testResults array.
+
+function updateUser(user) {
+    user.active = false;
+    return user;
+}
+
+const user = { name: "John", active: true };
+
+updateUser(user);
+
+console.log(user); //{ name: "John", active: false }
+
+The original object has changed. So it is impure function.
+
+Important distinction
+A function can receive an object as an argument and still be pure.
+
+Reading an object's properties is fine. Modifying the original object is a side effect.
+
+
+
+
+HEADER: Side effects:
+
+A side effect happens when a function does something beyond calculating and returning a value.
+
+Common examples:
+1. Modifying a global variable.
+2. Modifying an array or object received as an argument.
+3. Writing to a file.
+4. Sending an API request.
+5. Printing something using console.log().
+
+Example 1: No side effect
+function calculateScore(score) {
+    return score + 10;
+}
+
+const result = calculateScore(80);
+
+The function simply calculates and returns 90.
+
+Example 2: Side effect
+let testStatus = "PENDING";
+
+function updateTestStatus() {
+    testStatus = "PASSED";
+}
+
+updateTestStatus();
+
+console.log(testStatus); //PASSED
+
+The function changes a variable outside itself. That's a side effect.
+
+Example 3: QA automation
+function executeTest(testName) {
+    console.log(`Executing ${testName}`);
+    return "PASSED";
+}
+
+const result = executeTest("Login Test");
+
+This function has a side effect because console.log() produces output outside the function's returned value.
+All functions with console.log()/.error()/.warn() are side effects:
+
+function logResult(result) {
+    console.log(result);
+}
+
+a function that produces side effects is generally considered impure.
+
+Remember:
+- Pure function: calculates and returns a result without changing external state or producing observable side effects.
+- Impure function: may modify external state, modify objects, print messages, send requests, etc.
+Side effects aren't necessarily bad. They're often essential in real applications.
+
+
+
+HEADER: Immutability
+This is particularly useful when working with JavaScript arrays and objects.
+
+Immutability means avoiding changes to existing data. Instead, create a new array or object containing the updated data.
+
+sub: object
+
+a:: Mutable approach:
+const test = {
+    name: "Login",
+    status: "PENDING"
+};
+
+test.status = "PASSED";
+
+
+You modified the original object.
+
+b:: Immutable approach:
+const test = {
+    name: "Login",
+    status: "PENDING"
+};
+
+const updatedTest = {
+    ...test,
+    status: "PASSED"
+};
+
+
+Now:
+- test.status is still "PENDING".
+- updatedTest.status is "PASSED".
+- test and updatedTest are two different objects.
+Key takeaway
+
+Immutability doesn't mean you cannot update data. It means you create a new version rather than modifying the original.
+
+sub: array:
+
+a:: mutable approach: push()
+const testResults = ["PASSED", "FAILED"];
+
+testResults.push("PASSED");
+
+console.log(testResults); //["PASSED", "FAILED", "PASSED"]
+
+push() modifies the original array.
+
+b:: mutable approach: 
+
+c:: Arrays — immutable approach
+Use the spread operator to create a new array:
+const testResults = ["PASSED", "FAILED"];
+
+const updatedResults = [...testResults, "PASSED"];
+
+console.log(testResults);
+console.log(updatedResults);
+
+Output:
+["PASSED", "FAILED"]
+["PASSED", "FAILED", "PASSED"]
+
+The original array stays unchanged.
+
+d:: slice(0, -1) immutable approach
+
+ const tests = ["Login", "Payment", "Logout"];
+
+const updatedTests = tests.slice(0, -1);
+
+console.log(tests);
+console.log(updatedTests);
+
+["Login", "Payment", "Logout"]
+["Login", "Payment"]
+
+Explanation:
+- 0 means start at index 0.
+- -1 means stop before the last element.
+- slice() returns a new array without modifying the original.
+
+e:: Mutable — using splice()
+
+ const tests = ["Login", "Payment", "Logout"];
+
+tests.splice(1, 1);
+
+console.log(tests); //["Login", "Logout"]
+
+f:: slice() — immutable alternative to splice()
+You can also remove an element by index using slice().
+const tests = ["Login", "Payment", "Logout"];
+
+const indexToRemove = 1;
+
+const updatedTests = [
+    ...tests.slice(0, indexToRemove),
+    ...tests.slice(indexToRemove + 1)
+];
+
+console.log(tests);
+console.log(updatedTests);
+
+Output:
+["Login", "Payment", "Logout"]
+["Login", "Logout"]
+
+Important methods to remember
+Mutable approach	    Immutable alternative
+array.push()	        [...array, newItem]
+array.pop()	            array.slice(0, -1)
+array.splice()	        filter() or slice()
+object.property = value	{ ...object, property: value }
+
+These are common ways to avoid modifying original data.
+
+HEADER: Declarative vs. Imperative Programming
+
+sub:: Imperative programming — using for loops
+Imagine you have test results and want to collect only the passed tests.
+const tests = [
+    { name: "Login", status: "PASSED" },
+    { name: "Payment", status: "FAILED" },
+    { name: "Logout", status: "PASSED" }
+];
+
+const passedTests = [];
+
+for (let i = 0; i < tests.length; i++) {
+    if (tests[i].status === "PASSED") {
+        passedTests.push(tests[i]);
+    }
+}
+
+console.log(passedTests);
+
+Here, you explicitly tell JavaScript:
+1. Create an empty array.
+2. Start a loop.
+3. Check each test.
+4. If its status is PASSED, add it to the array.
+5. Continue until the loop finishes.
+You're controlling the steps yourself.
+
+That's imperative programming.
+
+sub: Declarative programming — using filter()
+
+Now look at the same task:
+const tests = [
+    { name: "Login", status: "PASSED" },
+    { name: "Payment", status: "FAILED" },
+    { name: "Logout", status: "PASSED" }
+];
+
+const passedTests = tests.filter(test => test.status === "PASSED");
+
+console.log(passedTests);
+
+Much shorter!
+
+You're simply telling JavaScript: "Give me all tests whose status is PASSED."
+
+JavaScript handles the iteration and creates the resulting array.
+
+That's declarative programming.
+
+a:: Compare for with map()
+Suppose you want to extract test names.
+
+Imperative:
+const tests = [
+    { name: "Login", status: "PASSED" },
+    { name: "Payment", status: "FAILED" }
+];
+
+const testNames = [];
+
+for (let i = 0; i < tests.length; i++) {
+    testNames.push(tests[i].name);
+}
+
+console.log(testNames);
+
+
+Declarative:
+const testNames = tests.map(test => test.name);
+
+console.log(testNames);
+
+Both produce: ["Login", "Payment"]
+
+
+ b:: Compare for with reduce()
+Suppose you want to calculate the total execution time of your tests.
+
+Imperative:
+const durations = [10, 20, 30];
+
+let total = 0;
+
+for (let i = 0; i < durations.length; i++) {
+    total += durations[i];
+}
+
+console.log(total);
+
+Declarative:
+const total = durations.reduce((sum, duration) => {
+    return sum + duration;
+}, 0);
+
+console.log(total);
+Both produce: 60
+
+5. Quick comparison
+Imperative	                    Declarative
+for loop	                    map()
+for loop with conditions	    filter()
+for loop with accumulator	    reduce()
+Explicitly controls iteration	Describes the desired result
+One important point: map(), filter(), and reduce() are not automatically pure. Their callbacks can still produce side effects.
+
+
+
 HEADER: Higher-Order Functions (HOFs)
 
 What is a higher-order function?
@@ -367,7 +745,3 @@ async function runTest() {
 
 
 
-
-
-
-*/
