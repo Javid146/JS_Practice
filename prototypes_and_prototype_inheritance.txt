@@ -1,0 +1,222 @@
+HEADER: Prototypes and prototype inheritance
+
+every JavaScript object has an internal link to another object called its prototype (with a few exceptions, such as objects created with Object.create(null)).
+
+Lesson 1: What is a prototype?
+
+Look at this Example:
+const user = {
+    name: "John",
+    age: 30
+};
+
+console.log(user.name);
+console.log(user.toString());
+
+
+Output:
+John
+[object Object]
+
+
+You understand user.name: it's a property defined directly inside the user object.
+
+But here's the interesting question:
+
+Where does toString() come from? We never defined toString() inside user.
+
+JavaScript finds it through the object's prototype.
+
+--- How the prototype relationship works?
+
+user object
+
+name: "John"
+age: 30
+
+--> 
+
+Internal prototype link
+
+--> 
+
+Object.prototype:
+
+toString()
+hasOwnProperty()
+valueOf()
+
+->
+
+null
+End of the prototype chain
+
+
+How JavaScript searches for a property
+When you execute:
+user.toString();
+
+
+JavaScript:
+1. Looks for toString inside user.
+2. Doesn't find it.
+3. Checks user's prototype.
+4. Finds toString() inside Object.prototype.
+5. Executes that method.
+
+This mechanism is called the prototype chain. Let's verify it ourselves
+You can inspect an object's prototype using:
+console.log(Object.getPrototypeOf(user));
+
+
+And check whether the method belongs directly to the object:
+console.log(user.hasOwnProperty("name"));      // true
+console.log(user.hasOwnProperty("toString"));  // false
+
+Notice the difference: toString() is available on user, but it isn't defined directly inside user.
+
+Example
+const employee = {
+    name: "David",
+    role: "QA Engineer"
+};
+
+console.log(employee.name);
+console.log(employee.toString());
+console.log(employee.hasOwnProperty("role"));
+console.log(employee.hasOwnProperty("toString"));
+
+David
+[object Object]
+true
+false
+
+1. toString() comes from Object.prototype.
+2. JavaScript looks for it in employee, doesn't find it, then searches its prototype.
+3. toString is not an own property of employee.
+
+The important point: toString() is a built-in method inherited from Object.prototype. Its default implementation converts an ordinary object into the string [object Object]. It doesn't automatically serialize the object's properties.
+
+If you want a string containing the object's properties, you can use:
+console.log(JSON.stringify(employee));
+
+Output:
+{"name":"David","role":"QA Engineer"}
+
+important:
+- toString() converts a different types (number, array) into a string.
+- The default Object.prototype.toString() returns [object Object] for ordinary objects.
+- You can override it to provide a more meaningful string.
+
+example 1: converting other types to string:
+
+--- number:
+const number = 123;
+const result = number.toString();
+
+console.log(result);        // "123"
+console.log(typeof result); // string
+
+--- array:
+const arr = [10, 20, 30];
+console.log(arr.toString()); // "10,20,30"
+
+example 2: toString() override and [object Object]
+const employee = {
+    name: "David",
+
+    toString() {
+        return `Employee: ${this.name}`;
+    }
+};
+
+const anotherEmployee = {
+    name: "John"
+};
+
+console.log(`${employee}`); //Employee: David --> because of template literal and return JS converts employee to string automatically
+console.log(`${anotherEmployee}`); //[object Object] --> anotherEmployee doesn't have its own toString() method, so JavaScript finds the inherited method in Object.prototype.
+console.log(employee.toString()); ///Employee: David --> override, because custom toString() function is available in employee
+
+
+sub: __proto__ vs Object.getPrototypeOf().
+
+You already understand that JavaScript searches the prototype chain when it cannot find a property or method directly on an object.
+
+Now let's learn how to inspect that prototype.
+
+--- Lesson 2: Accessing an object's prototype
+
+example:
+const employee = {
+    name: "David",
+    role: "QA Engineer"
+};
+There are two ways to inspect its prototype:
+
+a:: 1. Object.getPrototypeOf() — recommended
+
+console.log(Object.getPrototypeOf(employee));
+Returns the prototype object of employee, which is Object.prototype here.
+
+b:: 2. __proto__ — older accessor
+
+console.log(employee.__proto__);
+Also gives you the prototype object.
+
+You can verify they refer to the same object:
+console.log(Object.getPrototypeOf(employee) === employee.__proto__); // true
+
+Important distinction:
+- employee.__proto__ accesses the object's prototype.
+- Object.prototype is the actual built-in prototype object.
+- Object.getPrototypeOf(employee) is the recommended way to inspect the prototype.
+
+We'll cover the other meaning of prototype shortly, because __proto__ and prototype are NOT interchangeable.
+
+example
+const user = {
+    name: "John"
+};
+
+const prototype = Object.getPrototypeOf(user);
+
+console.log(prototype === Object.prototype); //true --> prototype stores a reference to the prototype object of user
+console.log(prototype.toString === Object.prototype.toString); //true --> because prototype is actually Object.prototype. Both expressions access the same toString function.
+console.log(user.hasOwnProperty("toString")); //false
+console.log(user.__proto__ === prototype); //true --> user.__proto__ and prototype refer to the same object.
+
+example
+const user = {
+    name: "John"
+};
+
+const prototype = Object.getPrototypeOf(user);
+
+console.log(user.hasOwnProperty("name")); //true
+console.log(user.hasOwnProperty("toString")); //false
+console.log(prototype.hasOwnProperty("toString")); //true
+console.log(prototype === user.__proto__); //true
+console.log(Object.getPrototypeOf(prototype)); //Object.prototype is at the end of the prototype chain. Its own prototype is null.
+
+Why does its prototype need to be null?
+
+Because JavaScript needs a stopping point for the prototype chain.
+
+Otherwise, the chain would continue indefinitely.
+
+user
+  ↓
+Object.prototype
+  ↓
+null (end)
+
+Important: Object.prototype is an actual object. It contains methods such as toString() and hasOwnProperty().
+
+--- Object.prototype
+console.log(Object.prototype); // An object containing built-in methods
+
+--- Object.getPrototypeOf(Object.prototype):
+This asks: "What is the prototype of the Object.prototype object?"
+console.log(Object.getPrototypeOf(Object.prototype)); // null
+So the result is null because Object.prototype is at the end of the prototype chain.

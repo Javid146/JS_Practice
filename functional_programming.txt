@@ -27,7 +27,7 @@ This is a pure function because:
 - It doesn't modify anything outside the function.
 
 sub: 2. Impure function
-Now look at this example:
+Now look at this Example:
 let tax = 10;
 
 function calculateTotal(price) {
@@ -97,7 +97,7 @@ HEADER: Side effects:
 
 A side effect happens when a function does something beyond calculating and returning a value.
 
-Common examples:
+Common Examples:
 1. Modifying a global variable.
 2. Modifying an array or object received as an argument.
 3. Writing to a file.
@@ -463,7 +463,7 @@ B
 9. Prints B.
 Important: setTimeout() does not pause JavaScript for one second. It schedules the callback.
 
-example 2:
+Example 2:
 console.log("1");
 
 setTimeout(function() {
@@ -484,7 +484,7 @@ Correct. Zero milliseconds means the callback is eligible to run as soon as poss
 3. Which executes first: the synchronous code or the scheduled callbacks? synchronous 
 4. Do both callbacks follow the same order in which they were scheduled? yes
 
-example 3:
+Example 3:
 
 function first() {
     console.log("A");
@@ -513,7 +513,7 @@ console.log("G");
 A D F C G B E
 
 
-example 4:
+Example 4:
 console.log("1");
 
 setTimeout(function() {
@@ -731,7 +731,7 @@ Promises provide a cleaner way to handle sequential asynchronous operations usin
 
 c:: Use async/await
 This makes asynchronous code look more like ordinary sequential JavaScript.
-For example, the earlier login → dashboard → profile workflow can eventually look like this:
+For Example, the earlier login → dashboard → profile workflow can eventually look like this:
 async function runTest() {
     await login();
     await openDashboard();

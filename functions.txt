@@ -1,4 +1,3 @@
-/*
 HEADER function:
 
 function addNumbers(a, b) {

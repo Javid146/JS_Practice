@@ -206,3 +206,374 @@ Now we're ready for the next part:
 - bind() — creates a new function with a fixed this; doesn't invoke it immediately.
 
 
+sub: call():
+call() allows you to execute a function and explicitly specify what this should refer to.
+
+"use strict";
+
+const user = {
+    name: "John",
+
+    showName: function() {
+        console.log(this.name);
+    }
+};
+
+const show = user.showName;
+
+show(); // TypeError
+
+We know that show() is a direct function call, so this is undefined.
+
+Now let's use call():
+show.call(user); // John
+
+What happened?
+
+We told JavaScript:
+"Execute the show function, but make this refer to the user object."
+
+Therefore:
+this = user;
+
+And:
+this.name = "John";
+Output: John
+
+b:: 2. call() with parameters from same object
+You can also pass additional arguments to the function.
+
+"use strict"; //execute js in strict mode
+
+function introduce(role, company) {
+    console.log(`${this.name} works as ${role} at ${company}`);
+}
+
+const user = {
+    name: "John"
+};
+
+introduce.call(user, "QA Engineer", "BCLC");
+
+Output:
+John works as QA Engineer at BCLC
+
+Let's understand the syntax:
+introduce.call(user, "QA Engineer", "BCLC");
+
+
+Argument	    Purpose
+user	        Sets this to the user object
+"QA Engineer"	First function parameter (role)
+"BCLC"	        Second function parameter (company)
+
+
+const test = {
+    name: "John",
+    lastName: "Smith",
+    age: 35,
+
+    execute: function(status) {
+        console.log(this.name);
+        console.log(this.lastName);
+        console.log(this.age);
+        console.log(status);
+    }
+};
+
+const run = test.execute;
+
+run.call(test, "PASSED");
+John
+Smith
+35
+PASSED
+
+'this' simply makes the entire object available as this.
+
+call() accepts only ONE thisArg.
+
+General syntax:
+functionName.call(thisArg, arg1, arg2, ...);
+
+c:: call() with parameters from different object
+
+"use strict";
+
+function showName() {
+    console.log(this.name);
+}
+
+const user = {
+    name: "John"
+};
+
+const employee = {
+    name: "David"
+};
+
+showName.call(user);
+showName.call(employee);
+
+
+sub: this with and without strict mode:
+
+a:: without:
+
+function showName() {
+    console.log(this.name);
+}
+
+showName();
+console.log(undefined);  //undefined
+
+When you call showName() directly, JavaScript automatically sets this to the global object.
+The global object exists, but let's assume it doesn't have a name property.
+
+b:: with:
+
+"use strict";
+
+function showName() {
+    console.log(this.name);
+}
+
+showName();
+
+In strict mode, a direct function call does not automatically set this to the global object.
+
+Instead: this = undefined;
+
+JavaScript then tries to evaluate: undefined.name
+
+That is invalid, so you get: TypeError: Cannot read properties of undefined.
+
+Comparison
+Situation	            this	        Result
+Non-strict direct call	Global object	undefined (if no global name exists)
+Strict direct call	    undefined	    TypeError
+showName.call(user)	    user	        "John"
+
+
+sub: apply()
+
+You already understand call(). Good news: apply() works almost identically.
+
+The main difference is how you pass the function arguments.
+
+--- 1. call() vs apply()
+
+With call():
+
+"use strict";
+
+function introduce(role, company, country) {
+    console.log(`${this.name} works as ${role} at ${company} in ${country}`);
+}
+
+const user = {
+    name: "John"
+};
+
+introduce.call(user, "QA Engineer", "BCLC", "Canada");
+
+Output:
+John works as QA Engineer at BCLC in Canada
+
+
+--- With apply():
+introduce.apply(user, ["QA Engineer", "BCLC", "Canada"]);
+
+Output is exactly the same:
+John works as QA Engineer at BCLC in Canada
+
+
+2. What's the difference?
+call() — arguments individually
+introduce.call(user, "QA Engineer", "BCLC", "Canada");
+
+apply() — arguments inside an array
+introduce.apply(user, ["QA Engineer", "BCLC", "Canada"]);
+
+Both work with or without strict mode when you explicitly pass an object as thisArg.
+
+Example 
+"use strict";
+
+function generateReport(total, passed, failed) {
+    console.log(`Test Suite: ${this.name}`);
+    console.log(`Total: ${total}`);
+    console.log(`Passed: ${passed}`);
+    console.log(`Failed: ${failed}`);
+}
+
+const testSuite = {
+    name: "Login Tests"
+};
+
+const results = [50, 45, 5];
+
+generateReport.apply(testSuite, results);
+
+Test Suite: Login Tests
+Total: 50
+Passed: 45
+Failed: 5
+
+
+sub: bind() 
+creates and returns a new function with this permanently associated with the object you specify.
+
+Example:
+"use strict";
+
+const user = {
+    name: "John"
+};
+
+function showName() {
+    console.log(this.name);
+}
+
+const show = showName.bind(user);
+
+show();
+
+Output:
+John
+
+
+Let's understand what happened:
+
+--- Step 1:
+const show = showName.bind(user);
+
+We create a new function where this is set to user.
+
+Notice: showName has NOT executed yet.
+
+--- Step 2:
+show();
+
+Now we execute the new function. It prints John because this is still bound to user.
+
+a:: Can we call the function multiple times? Yes!
+
+"use strict";
+
+const user = {
+    name: "John"
+};
+
+function showName() {
+    console.log(this.name);
+}
+
+const show = showName.bind(user);
+
+show();
+show();
+show();
+
+Output:
+John
+John
+John
+
+The new function keeps its this binding.
+
+b:: bind() with parameters
+Just like call() and apply(), bind() can also accept function arguments.
+"use strict";
+
+function introduce(role, company) {
+    console.log(`${this.name} works as ${role} at ${company}`);
+}
+
+const user = {
+    name: "John"
+};
+
+const introduceJohn = introduce.bind(user, "QA Engineer", "BCLC");
+
+introduceJohn();
+
+Output:
+John works as QA Engineer at BCLC
+
+Notice that we supplied the arguments when creating the bound function, but executed it later.
+
+You can also provide some or all arguments later.
+
+c:: Comparison: call(), apply(), bind()
+
+call()
+showName.call(user); -> Executes immediately
+
+apply()
+showName.apply(user); -> Executes immediately
+
+bind()
+const show = showName.bind(user); -> Creates a new function; executes later
+
+show(); 
+
+Feature	                call	        apply	        bind
+Sets this	            Yes	            Yes	            Yes
+Executes immediately	Yes	            Yes	            No
+Arguments	            Individually	Array	        Individually (can be supplied later)
+Returns	                Func result	    Func result	    New function
+
+Example
+"use strict";
+
+const user1 = { name: "John" };
+const user2 = { name: "David" };
+
+function greet(role, company) {
+    console.log(`${this.name} - ${role} - ${company}`);
+}
+
+const greetJohn = greet.bind(user1, "QA Engineer");
+
+greetJohn("BCLC");
+
+greet.call(user2, "Developer", "Google");
+
+greet.apply(user1, ["Tester", "Microsoft"]);
+
+greetJohn("Amazon");
+
+John - QA Engineer - BCLC //greetJohn("BCLC"); if it is commented out then: John - QA Engineer - undefined
+
+David - Developer - Google
+John - Tester - Microsoft
+John - QA Engineer - Amazon
+
+Example
+const testSuite = {
+    name: "Login Tests",
+
+    run: function() {
+        console.log(`Running ${this.name}`);
+    }
+};
+
+function executeTest(callback) {
+    callback();
+}
+
+executeTest(testSuite.run.bind(testSuite)); //Running Login Tests 
+
+--- Step 1. JavaScript evaluates: testSuite.run.bind(testSuite)
+This creates a new function whose this is permanently bound to testSuite.
+
+--- Step 2. That new function is passed to executeTest() as the callback argument.
+
+--- Step 3. Inside executeTest():
+function executeTest(callback) {
+    callback();
+}
+
+We call callback() as a standalone function. At this point, the original testSuite object is not involved in the function call. 
+That's why we need bind().

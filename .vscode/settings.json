@@ -1,4 +1,5 @@
 {
+  "todohighlight.isCaseSensitive": false,
   "todohighlight.keywords": [
     {
       "text": "HEADER",
@@ -52,6 +53,24 @@
       "text": "g::",
       "color": "#000000",
       "backgroundColor": "#FFA500",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "Important",
+      "color": "#FFFFFF",
+      "backgroundColor": "#800080",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "---",
+      "color": "#FFFFFF",
+      "backgroundColor": "#1976D2",
+      "fontWeight": "normal"
+    },
+    {
+      "text": "Example",
+      "color": "#FFFFFF",
+      "backgroundColor": "#008080",
       "fontWeight": "normal"
     }
   ]
