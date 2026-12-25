@@ -41,7 +41,6 @@ Internal prototype link
 --> 
 
 Object.prototype:
-
 toString()
 hasOwnProperty()
 valueOf()
@@ -64,7 +63,7 @@ JavaScript:
 4. Finds toString() inside Object.prototype.
 5. Executes that method.
 
-This mechanism is called the prototype chain. Let's verify it ourselves
+important This mechanism is called the prototype chain. Let's verify it ourselves
 You can inspect an object's prototype using:
 console.log(Object.getPrototypeOf(user));
 
@@ -95,7 +94,8 @@ false
 2. JavaScript looks for it in employee, doesn't find it, then searches its prototype.
 3. toString is not an own property of employee.
 
-The important point: toString() is a built-in method inherited from Object.prototype. Its default implementation converts an ordinary object into the string [object Object]. It doesn't automatically serialize the object's properties.
+The important point: toString() is a built-in method inherited from Object.prototype. 
+Its default implementation converts an ordinary object into the string [object Object]. It doesn't automatically serialize the object's properties.
 
 If you want a string containing the object's properties, you can use:
 console.log(JSON.stringify(employee));
@@ -122,6 +122,7 @@ const arr = [10, 20, 30];
 console.log(arr.toString()); // "10,20,30"
 
 example 2: toString() override and [object Object]
+
 const employee = {
     name: "David",
 
@@ -131,19 +132,21 @@ const employee = {
 };
 
 const anotherEmployee = {
-    name: "John"
+    name: "John",
+
+     toString() {
+        console.log(`anotherEmployee: ${this.name}`);
+    }
 };
 
 console.log(`${employee}`); //Employee: David --> because of template literal and return JS converts employee to string automatically
 console.log(`${anotherEmployee}`); //[object Object] --> anotherEmployee doesn't have its own toString() method, so JavaScript finds the inherited method in Object.prototype.
-console.log(employee.toString()); ///Employee: David --> override, because custom toString() function is available in employee
-
+console.log(employee.toString()); //Employee: David --> override, because custom toString() function is available in employee
+console.log(employee.toString()); 
+//anotherEmployee: John
+undefined --> undefined, because in JavaScript, a function without a return statement implicitly returns undefined.
 
 sub: __proto__ vs Object.getPrototypeOf().
-
-You already understand that JavaScript searches the prototype chain when it cannot find a property or method directly on an object.
-
-Now let's learn how to inspect that prototype.
 
 --- Lesson 2: Accessing an object's prototype
 
@@ -185,25 +188,11 @@ console.log(prototype === Object.prototype); //true --> prototype stores a refer
 console.log(prototype.toString === Object.prototype.toString); //true --> because prototype is actually Object.prototype. Both expressions access the same toString function.
 console.log(user.hasOwnProperty("toString")); //false
 console.log(user.__proto__ === prototype); //true --> user.__proto__ and prototype refer to the same object.
-
-example
-const user = {
-    name: "John"
-};
-
-const prototype = Object.getPrototypeOf(user);
-
-console.log(user.hasOwnProperty("name")); //true
-console.log(user.hasOwnProperty("toString")); //false
-console.log(prototype.hasOwnProperty("toString")); //true
-console.log(prototype === user.__proto__); //true
 console.log(Object.getPrototypeOf(prototype)); //Object.prototype is at the end of the prototype chain. Its own prototype is null.
 
 Why does its prototype need to be null?
 
-Because JavaScript needs a stopping point for the prototype chain.
-
-Otherwise, the chain would continue indefinitely.
+Because JavaScript needs a stopping point for the prototype chain. Otherwise, the chain would continue indefinitely.
 
 user
   ↓
@@ -220,3 +209,711 @@ console.log(Object.prototype); // An object containing built-in methods
 This asks: "What is the prototype of the Object.prototype object?"
 console.log(Object.getPrototypeOf(Object.prototype)); // null
 So the result is null because Object.prototype is at the end of the prototype chain.
+
+
+sub: prototype vs __proto__
+
+- __proto__ is an accessor that lets you access an object's internal prototype.
+- prototype is a property that normally exists on constructor functions and determines the prototype assigned to objects created with new.
+
+--- 1. __proto__ belongs to objects
+
+const user = {
+    name: "John"
+};
+
+console.log(user.__proto__ === Object.prototype);
+
+Output:
+true
+
+Why? Because user inherits from Object.prototype.
+
+You can also write:
+Object.getPrototypeOf(user) === Object.prototype;
+
+Both check the same prototype relationship.
+
+--- 2. prototype belongs to constructor functions
+
+Consider:
+function User(name) {
+    this.name = name;
+}
+
+Here, User is a constructor function. JavaScript gives this function a special property called prototype.
+console.log(User.prototype);
+
+This is an object.
+
+Now let's create an instance:
+const user1 = new User("John");
+const user2 = new User("David");
+
+Here's the important part:
+When you use new User(), JavaScript creates a new object and sets its internal prototype to User.prototype.
+
+User.prototype --> Shared prototype object
+
+user1
+name: "John"
+__proto__ → User.prototype
+
+user2
+name: "David"
+__proto__ → User.prototype
+
+Both objects share the same prototype.
+
+You can verify:
+console.log(user1.__proto__ === User.prototype); // true
+console.log(user2.__proto__ === User.prototype); // true
+
+
+--- 3. Why is this useful?
+
+We can add methods to User.prototype:
+
+function User(name) {
+    this.name = name;
+}
+
+User.prototype.greet = function() {
+    console.log(`Hello, ${this.name}`);
+};
+
+const user1 = new User("John");
+const user2 = new User("David");
+
+user1.greet();
+user2.greet();
+
+Output:
+Hello, John
+Hello, David
+
+Notice something important:
+
+We defined greet() only once, inside User.prototype.
+
+Both user1 and user2 can access it through their prototype chain.
+
+This avoids creating a separate copy of the method for every instance.
+
+--- 4. The main difference
+prototype	                                                    __proto__
+Property on constructor functions	                            Accessor on objects
+Used to establish inheritance for instances created with new	Accesses an object's actual prototype
+Example: User.prototype:                                        Example: user1.__proto__
+
+The relationship:
+user1.__proto__ === User.prototype; // true
+
+
+sub: constructor functions:
+
+JavaScript has constructor functions even without classes. There are two ways to create objects using constructors.
+
+a:: 1. Constructor function (traditional JavaScript)
+
+function User(name) {
+    this.name = name;
+}
+
+const user1 = new User("John");
+const user2 = new User("David");
+
+Here:
+- User is a constructor function.
+- new User("John") creates a new object.
+- this.name assigns a property to that new object.
+
+b:: 2. Class constructor (modern JavaScript)
+
+class User {
+    constructor(name) {
+        this.name = name;
+    }
+}
+
+const user1 = new User("John");
+const user2 = new User("David");
+
+Here:
+- User is a class.
+- constructor() is a special method inside the class.
+- It initializes the newly created object.
+
+What's the relationship?
+Constructor function	Class
+Traditional approach	Modern syntax
+function User()	        class User
+this.name = name	    this.name = name
+Used with new	        Used with new
+
+
+sub: Ways of creating ordinary objects:
+
+a:: Creating an object with {}
+
+const user = {
+    name: "John",
+    age: 30
+};
+
+When JavaScript creates this object, it automatically connects it to Object.prototype.
+
+Conceptually, the relationship looks like this:
+
+user
+name: "John", age: 30 -->
+
+internal prototype link
+Object.prototype
+toString(), hasOwnProperty(), etc. -->
+
+null (end of chain)
+
+That's why you can do:
+user.toString();
+user.hasOwnProperty("name");
+
+Even though you never defined those methods inside user.
+
+b:: 2. Creating an object with new Object()
+
+You can create essentially the same kind of object like this:
+
+const user = new Object();
+
+user.name = "John";
+user.age = 30;
+
+
+It also gets Object.prototype as its prototype.
+
+--- So what does Object.prototype actually do?
+
+Think of it as a shared object containing methods that ordinary objects can inherit.
+
+For example:
+console.log(user.__proto__ === Object.prototype); // true
+console.log(user.toString === Object.prototype.toString); // true
+
+
+sub: object types:
+JavaScript has several built-in object types:
+
+Type	        Example
+Ordinary object	"{ name: ""John"" }"
+Array	        [10, 20, 30]
+Function	    function greet() {}
+Date	        new Date()
+Map	            new Map()
+Set	            new Set()
+RegExp	        /hello/
+Error	        "new Error(""Failed"")"
+
+These are all objects, but some have specialized behavior and their own prototypes.
+
+For example:
+const user = { name: "John" };
+const numbers = [10, 20, 30];
+
+console.log(Object.getPrototypeOf(user) === Object.prototype);// true
+console.log(Object.getPrototypeOf(numbers) === Array.prototype);// true
+
+Notice the difference:
+- Ordinary object → Object.prototype
+- Array → Array.prototype
+And Array.prototype itself inherits from Object.prototype.
+
+important detail: Arrays, functions, dates, maps, and sets are also objects. They are not ordinary objects in the technical JavaScript sense; 
+they have specialized behavior. That's why JavaScript has different prototype chains for different object types.
+
+important
+Do other objects also inherit from Object.prototype?
+Yes, many built-in objects eventually inherit from it, but through different prototypes.
+
+Object	        Direct prototype	Eventually inherits from
+{}	            Object.prototype	Object.prototype
+[]	            Array.prototype	    Object.prototype
+function(){}	Function.prototype	Object.prototype
+new Date()	    Date.prototype	    Object.prototype
+new Map()	    Map.prototype	    Object.prototype
+new Set()	    Set.prototype	    Object.prototype
+
+important
+- Direct prototype: the immediate object in the prototype chain.
+- Prototype chain: all the prototype objects linked together until null.
+
+sub: Adding methods to constructor prototypes
+Imagine you have 3 employees. Each employee needs a greet() method.
+
+You could define the method inside the constructor:
+function Employee(name) {
+    this.name = name;
+
+    this.greet = function() {
+        console.log(`Hello, I'm ${this.name}`);
+    };
+}
+
+const employee1 = new Employee("John");
+const employee2 = new Employee("David");
+
+employee1.greet();
+employee2.greet();
+
+Output:
+Hello, I'm John
+Hello, I'm David
+
+This works, but there's a problem. Every time you create a new employee, JavaScript creates a new copy of the greet function.
+
+For example:
+console.log(employee1.greet === employee2.greet); // false
+
+
+Each employee has a separate function.
+A better approach: Put the method on the prototype
+function Employee(name) {
+    this.name = name;
+}
+
+Employee.prototype.greet = function() {
+    console.log(`Hello, I'm ${this.name}`);
+};
+
+const employee1 = new Employee("John");
+const employee2 = new Employee("David");
+
+employee1.greet();
+employee2.greet();
+
+console.log(employee1.greet === employee2.greet);
+
+Output:
+Hello, I'm John
+Hello, I'm David
+true
+
+Why is it true?
+Because both employees access the same greet() function stored in Employee.prototype. Each employee has its own name, but both share the same greet() method.
+This is one of the main purposes of prototypes: sharing methods between instances without creating a separate copy for each instance.
+
+
+sub: Object.create()
+Object.create() creates a new object and lets you explicitly specify its prototype. Let's compare it with what we've already learned.
+
+--- 1. Creating an object with a prototype
+const employeePrototype = {
+    greet() {
+        return `Hello, ${this.name}`;
+    }
+};
+
+const employee1 = Object.create(employeePrototype);
+employee1.name = "John";
+
+console.log(employee1.name);
+console.log(employee1.greet());
+
+Output:
+John
+Hello, John
+
+What's happening?
+1. employeePrototype is an ordinary object containing greet().
+2. Object.create(employeePrototype) creates a new object.
+3. It sets employeePrototype as the new object's prototype.
+4. We add name directly to employee1.
+5. When JavaScript looks for greet(), it doesn't find it on employee1, so it searches employeePrototype.
+
+The relationship looks like this:
+
+employee1
+name: John
+-->
+employeePrototype
+greet()
+-->
+Object.prototype
+-->
+null
+
+--- 2. Verify the prototype
+console.log(Object.getPrototypeOf(employee1) === employeePrototype);// true
+console.log(employee1.hasOwnProperty("name"));// true
+console.log(employee1.hasOwnProperty("greet"));// false
+
+
+--- 3. difference: Object.create() vs constructor function
+
+With a constructor:
+
+function Employee(name) {
+    this.name = name;
+}
+
+const employee1 = new Employee("John");
+
+
+With Object.create():
+
+const employeePrototype = {
+    greet() {
+        return `Hello, ${this.name}`;
+    }
+};
+
+const employee1 = Object.create(employeePrototype);
+employee1.name = "John";
+
+Important
+Both establish a prototype relationship, but Object.create() doesn't execute a constructor function as object created using 'new'. 
+It simply creates an object with the prototype you specify.
+
+--- Object.create() creates a new, separate object every time you call it, but those objects can share the same prototype.
+
+Example:
+const testPrototype = {
+    status: "PENDING"
+};
+
+const loginTest = Object.create(testPrototype);
+const paymentTest = Object.create(testPrototype);
+
+console.log(loginTest === paymentTest); // false
+console.log(Object.getPrototypeOf(loginTest) === Object.getPrototypeOf(paymentTest)); // true
+
+Here's the relationship:
+loginTest
+
+Separate object
+paymentTest
+
+Separate object
+testPrototype
+
+One shared prototype object
+status: "PENDING"
+
+You can also change an inherited property on just one object:
+loginTest.status = "PASSED";
+
+console.log(loginTest.status);   // PASSED
+console.log(paymentTest.status); // PENDING
+console.log(testPrototype.status); // 
+
+Why? Because assigning loginTest.status creates an own property on loginTest. It doesn't modify the shared prototype.
+Remember: Multiple objects can have the same prototype without being the same object.
+
+sub: instanceof
+This operator checks whether a constructor's .prototype object appears anywhere in an object's prototype chain.
+
+a:: with object:
+
+Example:
+function Employee(name) {
+    this.name = name;
+}
+
+const employee = new Employee("John");
+
+console.log(employee instanceof Employee); // true
+console.log(employee instanceof Object);   // true
+console.log(employee instanceof Array);    // false
+
+b:: with array:
+
+const numbers = [10, 20, 30];
+
+console.log(numbers instanceof Array);  // true
+console.log(numbers instanceof Object); // true
+console.log(numbers instanceof Date);   // false
+
+Arrays inherit from Array.prototype, which inherits from Object.prototype.
+
+
+sub: Overriding inherited properties and methods (property shadowing).
+
+a:: 1. Overriding an inherited property
+
+const testPrototype = {
+    status: "PENDING"
+};
+
+const loginTest = Object.create(testPrototype);
+
+console.log(loginTest.status); // PENDING
+
+loginTest.status = "PASSED";
+
+console.log(loginTest.status); // PASSED
+console.log(testPrototype.status); // PENDING
+console.log(loginTest.hasOwnProperty("status")); // true
+
+
+What's happening?
+1. Initially, loginTest doesn't have its own status, so JavaScript finds it on testPrototype.
+2. When you assign loginTest.status = "PASSED", JavaScript creates an own property on loginTest.
+3. This own property shadows the inherited status.
+4. The original testPrototype.status remains "PENDING".
+
+b:: 2. Overriding an inherited method
+
+The same principle applies to methods:
+
+const testPrototype = {
+    run() {
+        console.log("Running default test");
+    }
+};
+
+const loginTest = Object.create(testPrototype);
+
+loginTest.run(); // Running default test
+
+loginTest.run = function() {
+    console.log("Running login test");
+};
+
+loginTest.run(); // Running login test
+
+Now loginTest has its own run() method, which shadows the inherited one.
+
+c:: 3. Removing the override with delete
+
+delete loginTest.run;
+
+loginTest.run(); // Running default test
+
+When the own method is deleted, JavaScript finds the inherited method again.
+
+
+sub: Prototype inheritance
+So far, we've used prototypes to share methods between objects created from the same constructor.
+
+Now let's learn how one constructor can inherit methods from another constructor.
+
+--- 1. Two separate constructors
+
+Imagine we have a Person constructor and an Employee constructor:
+
+function Person(name) {
+    this.name = name;
+}
+
+Person.prototype.introduce = function() {
+    console.log(`My name is ${this.name}`);
+};
+
+function Employee(name, role) {
+    this.name = name;
+    this.role = role;
+}
+
+
+Create an employee:
+const employee1 = new Employee("John", "QA Engineer");
+
+employee1.introduce(); // TypeError: employee1.introduce is not a function
+
+Why?
+
+Because Employee.prototype does not inherit from Person.prototype.
+
+The current prototype chains are separate:
+employee1 → Employee.prototype → Object.prototype → null
+
+Person.prototype → Object.prototype → null
+
+Although Person.prototype has an introduce() method, employee1 cannot access it.
+
+--- 2. Establish prototype inheritance
+We can connect these two prototype chains:
+
+Employee.prototype = Object.create(Person.prototype);
+
+Now the chain becomes:
+employee1
+    |
+    v
+Employee.prototype
+    |
+    v
+Person.prototype
+    |
+    v
+Object.prototype
+    |
+    v
+null
+
+Now:
+employee1.introduce(); // My name is John
+
+JavaScript looks for introduce():
+1. Checks employee1.
+2. Checks Employee.prototype.
+3. Checks Person.prototype.
+4. Finds introduce() and executes it.
+
+--- 3. Initialize properties from the parent constructor
+
+Instead of repeating this.name = name inside Employee, we can call the Person constructor:
+
+function Employee(name, role) {
+    Person.call(this, name);
+    this.role = role;
+}
+
+What does this do?
+Person.call(this, name);
+
+- Calls Person immediately.
+- Sets this inside Person to the current Employee instance.
+- Initializes this.name on that Employee instance.
+Remember call()? We're using the concept you already learned.
+
+Complete example
+
+function Person(name) {
+    this.name = name;
+}
+
+Person.prototype.introduce = function() {
+    console.log(`My name is ${this.name}`);
+};
+
+function Employee(name, role) {
+    //Person.call(this, name) executes the Person function with this pointing to employee1.
+    Person.call(this, name); //We are calling the Person constructor and telling it to initialize the current Employee object.
+    this.role = role;
+}
+
+Employee.prototype = Object.create(Person.prototype); //inherits Person prototype
+Employee.prototype.constructor = Employee; //sets Employee constructor so it does not need to inherit Person constructor
+
+Employee.prototype.work = function() {
+    console.log(`${this.name} works as ${this.role}`);
+};
+
+const employee1 = new Employee("John", "QA Engineer");
+
+employee1.introduce(); // My name is John
+employee1.work();      // John works as QA Engineer
+
+console.log(employee1 instanceof Employee); // true
+console.log(employee1 instanceof Person);   // true
+console.log(employee1 instanceof Object);   // true
+
+--- 5. Why do we need this line?
+Employee.prototype.constructor = Employee;
+
+When we execute:
+Employee.prototype = Object.create(Person.prototype);
+
+we replace the original Employee.prototype object with a new object.
+
+That new object inherits from Person.prototype, but it doesn't have its own constructor property pointing to Employee.
+
+So we restore that relationship:
+Employee.prototype.constructor = Employee;
+
+important
+Why doesn't the new object have its own constructor property?
+Let's look at this:
+function Person(name) {
+    this.name = name;
+}
+
+function Employee(name, role) {
+    this.name = name;
+    this.role = role;
+}
+
+console.log(Employee.prototype.constructor === Employee); // true
+
+When JavaScript creates a constructor function, it automatically creates a prototype object with an own constructor property pointing back to that function.
+
+Initially:
+Employee.prototype
+    |
+    |-- constructor → Employee
+    |
+    v
+Object.prototype
+
+
+But then we execute:
+Employee.prototype = Object.create(Person.prototype);
+
+This replaces the original prototype object with a brand-new object.
+
+Object.create(Person.prototype) creates an object whose prototype is Person.prototype. It does not automatically create an own constructor property.
+
+The new structure is:
+Employee.prototype (new object)
+    |
+    v
+Person.prototype
+    |
+    |-- constructor → Person
+    |
+    v
+Object.prototype
+
+Notice that constructor is inherited from Person.prototype, not owned by Employee.prototype.
+
+Therefore:
+console.log(Employee.prototype.hasOwnProperty("constructor")); // false
+console.log(Employee.prototype.constructor === Person); // true
+
+That's why we manually restore it: Employee.prototype.constructor = Employee;
+Now Employee.prototype has its own constructor property pointing to Employee.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function Person(name, age, country) {
+    this.name = name;
+    this.age = age;
+    this.country = country;
+}
+
+function Employee(name, age, country, role) {
+    this.name = name;
+    this.age = age;
+    this.country = country;
+    this.role = role;
+}
+
+
+JavaScript sees two separate functions. It has no special connection between those assignments.
+
+We, as developers, recognize that the first three assignments in Employee duplicate the initialization logic in Person.
+
+That's why we can replace them with:
+function Employee(name, age, country, role) {
+    Person.call(this, name, age, country);
+    this.role = role;
+}
+
+
+Now JavaScript actually executes the Person function and uses the current Employee object as this.
+
+Key distinction: Code duplication is something we identify by comparing the code. JavaScript doesn't automatically recognize duplicated code.
+
